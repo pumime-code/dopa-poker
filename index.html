@@ -109,6 +109,8 @@ ol{list-style:none;margin:0;padding:0;background:var(--deep);border-radius:14px}
 ol li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:9px 14px;align-items:baseline}
 ol li+li{border-top:2px solid var(--red)}ol .now{color:var(--gold)}
 #over{background:#3a0310}#over h1{font-size:clamp(40px,13vw,68px)}
+#over.clear{top:43%;border-top:7px solid var(--gold);background:linear-gradient(#c8102e,#5a0416);padding-top:14px}
+#over.clear h1{font-size:clamp(30px,9.5vw,50px);padding:4px 0;transform:none;-webkit-text-stroke-width:7px}#over.clear>div{gap:10px}#over.clear .cl{display:none}
 #mx{font-size:clamp(23px,7.6vw,42px);color:var(--gold);text-align:center;white-space:nowrap}
 form label{grid-column:1/-1;font-weight:800}#nn{font-weight:800;color:var(--gold)}#nn:empty{display:none}
 form{display:grid;grid-template-columns:1fr auto;gap:8px}
@@ -122,7 +124,7 @@ input{font:800 16px "M PLUS 1p",sans-serif;min-height:52px;border:0;border-radiu
 <p class="c">使うのはA・K・Q・J・Tのみ<br>チョップは勝利にしてくれる</p>
 <button class="go" id="go">1億ptで勝負する</button>
 <h2 class="rh">ランキング TOP5</h2><ol class="rk"></ol></div></div>
-<div id="over" class="ov" hidden><div><h1 id="ot">破産！</h1><p class="c">最大到達pt</p><div id="mx" class="d"></div><p class="c" id="mi"></p>
+<div id="over" class="ov" hidden><div><h1 id="ot">破産！</h1><p class="c cl">最大到達pt</p><div id="mx" class="d"></div><p class="c" id="mi"></p>
 <form id="nf"><label for="nick">ニックネームを入れてランキングに登録</label><input id="nick" maxlength="10" placeholder="10文字まで" autocomplete="nickname" enterkeyhint="done"><button id="nb">登録</button></form><p class="c" id="nn" role="status"></p>
 <button class="go" id="re">もう一回！</button><h2 class="rh">ランキング TOP5</h2><ol class="rk"></ol></div></div>
 
@@ -419,7 +421,8 @@ async function hand(){
   const bad=best([...G.c,...G.board],y);S.mark(bad,false);S.take('c');S.shake(.3);
   G.s.c+=G.pot;G.pot=0;hud();mouth(1);sfx.lose();say(NAME[y.k]+'だ！ワハハハ！');await cut('敗北…',NAME[y.k]+'に負け','blue',1700);mouth(0);next()}
 async function reveal(){S.focus('show');await wait(100);flip('c0',G.c[0]);await wait(140);flip('c1',G.c[1]);await wait(340);return true}
-async function party(x,five,g,all=g*MULT[x.k]){const w=$('win'),n=NAME[x.k],t=x.k===9?9:x.k===7?4:x.k===6?2:1;await Promise.race([Promise.all([document.fonts?.load('40px "Reggae One"',n),document.fonts?.load('40px "Dela Gothic One"','!')]).catch(()=>{}),new Promise(r=>setTimeout(r,1200))]);
+const fontsFor=n=>Promise.race([Promise.all([document.fonts?.load('40px "Reggae One"',n),document.fonts?.load('40px "Dela Gothic One"','!')]).catch(()=>{}),new Promise(r=>setTimeout(r,1200))]);
+async function party(x,five,g,all=g*MULT[x.k]){const w=$('win'),n=NAME[x.k],t=x.k===9?9:x.k===7?4:x.k===6?2:1;await fontsFor(n);
   document.body.classList.add('party');w.hidden=false;S.focus('table');S.party({2:['TWO','PAIR!'],4:['STRAIGHT!'],6:['FULL','HOUSE!'],7:['FOUR OF','A KIND!'],9:['ROYAL','FLUSH!']}[x.k],five,t);
   navigator.vibrate?.([80,40,80,40,200]);sfx.win(t);
   const wm=$('wm'),mu=MULT[x.k],t0=performance.now(),lab='+'+num(all)+' pt',d1=calm?0:800,d2=calm?1:mu>1?1100:700;wm.hidden=true;wm.textContent='×'+mu;wm.className='d'+(mu>=5?' max':'');
@@ -434,29 +437,33 @@ function next(){if(G.s.p<=0||G.s.c<=0)return over();
 /* ---- ランキング TOP5：全国（Firebase、1人1件の自己ベスト）。つながらなければ、この端末の記録 ---- */
 const FB='https://www.gstatic.com/firebasejs/10.12.2/',COL='dopa_scores',TOP=5,KEY='dopa-poker-rank-v1';
 const firebaseConfig={apiKey:"AIzaSyAo_Kfa2bqfXhIVNCQOra5fd8nZhtCBQZg",authDomain:"all-in-house-dealer.firebaseapp.com",projectId:"all-in-house-dealer",storageBucket:"all-in-house-dealer.firebasestorage.app",messagingSenderId:"462087810",appId:"1:462087810:web:3775d6f9939be78ae0769b"};
-let mem=[],fs=null,fdb=null,uid=null,remote=null; // remote=全国の上位（nullなら未接続）
-const load=()=>{let a=mem;try{a=JSON.parse(localStorage.getItem(KEY))||mem}catch{}const seen=new Set();return a.filter(r=>r&&r.pt>0).sort((x,y)=>y.pt-x.pt).filter(r=>!seen.has(r.name)&&seen.add(r.name)).slice(0,TOP)};
+let mem=[],fs=null,fdb=null,uid=null,remote=null,full=[]; // remote=全国の上位（nullなら未接続）
+const FULL=START+CPU,HD=r=>Number(r.hands??r.h)||1e9,cmp=(x,y)=>y.pt-x.pt||HD(x)-HD(y); // FULL=ドパキン破産（クリア）
+const load=()=>{let a=mem;try{a=JSON.parse(localStorage.getItem(KEY))||mem}catch{}const seen=new Set();return a.filter(r=>r&&r.pt>0).sort(cmp).filter(r=>!seen.has(r.name)&&seen.add(r.name)).slice(0,TOP)};
 const save=a=>{mem=a;try{localStorage.setItem(KEY,JSON.stringify(a))}catch{}};
 function ranks(id){const a=remote||load(),me=remote?uid:id;document.querySelectorAll('.rh').forEach(h=>h.textContent=remote?'全国ランキング TOP5':'ランキング TOP5（この端末）');
   const sp=(t,l)=>{const s=document.createElement('span');s.textContent=t;l.append(s);return s};
   document.querySelectorAll('.rk').forEach(o=>o.replaceChildren(...(a.length?a:[null]).map((r,i)=>{const l=document.createElement('li');if(!r){sp('まだ記録がありません。最初の伝説になろう。',l).style.gridColumn='1/-1';return l}
-    if(r.id===me)l.className='now';sp(i+1,l);sp(String(r.name||'').slice(0,10),l);sp(jp(Number(r.pt)||0)+' pt',l);return l})))}
+    if(r.id===me)l.className='now';sp(i+1,l);sp(String(r.name||'').slice(0,10),l);sp(r.pt===FULL?`👑 ${HD(r)}戦でクリア`:jp(Number(r.pt)||0)+' pt',l);return l})))}
 const late=(p,ms=9000)=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('timeout')),ms))]);
-async function pull(){const q=await late(fs.getDocs(fs.query(fs.collection(fdb,COL),fs.orderBy('pt','desc'),fs.limit(TOP))));remote=q.docs.map(d=>({...d.data(),id:d.id}))}
+async function pull(){const q=await late(fs.getDocs(fs.query(fs.collection(fdb,COL),fs.orderBy('pt','desc'),fs.limit(TOP))));const rows=q=>q.docs.map(d=>({...d.data(),id:d.id}));let a=rows(q);full=[];
+  if(a.some(r=>r.pt===FULL)){full=rows(await late(fs.getDocs(fs.query(fs.collection(fdb,COL),fs.where('pt','==',FULL),fs.limit(100)))));a=[...full,...a.filter(r=>r.pt!==FULL)]} // クリアした人どうしは、ここでハンド数の順に並べる
+  remote=a.sort(cmp).slice(0,TOP)}
 async function connect(){try{const[a,b,c]=await late(Promise.all(['app','auth','firestore'].map(n=>import(FB+'firebase-'+n+'.js'))));fs=c;const app=a.initializeApp(firebaseConfig);fdb=c.getFirestore(app);uid=(await late(b.signInAnonymously(b.getAuth(app)))).user.uid;await pull();ranks()}catch(e){remote=null;console.warn('ranking: local',e)}}
 async function send(name){ // 自己ベストのときだけ書き換える
-  const me=fs.doc(fdb,COL,uid),d=await late(fs.getDoc(me)),old=d.exists()?d.data():null,pt=G.max,up=!old||pt>old.pt;
+  const me=fs.doc(fdb,COL,uid),d=await late(fs.getDoc(me)),old=d.exists()?d.data():null,pt=G.max,up=!old||cmp({pt,h:G.hand},old)<0,mine=up?{pt,h:G.hand}:old;
   if(up)await late(fs.setDoc(me,{name,pt,hands:G.hand,at:Date.now()}));else if(old.name!==name)await late(fs.updateDoc(me,{name}));
-  await pull();const n=(await late(fs.getCountFromServer(fs.query(fs.collection(fdb,COL),fs.where('pt','>',up?pt:old.pt))))).data().count+1;
-  return up?`${old?'自己ベスト更新！':'登録しました！'} 全国${n}位`:`自己ベストは ${jp(old.pt)} pt（全国${n}位）`}
-function over(){const won=G.s.c<=0;$('ot').textContent=won?'ドパキン破産！':'破産！';$('mx').textContent=num(G.max)+' pt';$('mi').textContent=`${G.hand}戦・スタートの${(G.max/START).toLocaleString('ja-JP',{maximumFractionDigits:1})}倍`;
-  $('nf').hidden=false;$('nn').textContent='';$('nb').disabled=false;try{$('nick').value=localStorage.getItem('dopa-poker-name')||''}catch{}ranks();$('over').hidden=false;$('over').scrollTop=0;if(won){sfx.win(9)}}
+  await pull();const n=mine.pt===FULL?full.filter(r=>HD(r)<HD(mine)).length+1:(await late(fs.getCountFromServer(fs.query(fs.collection(fdb,COL),fs.where('pt','>',mine.pt))))).data().count+1;
+  return up?`${old?'自己ベスト更新！':'登録しました！'} 全国${n}位`:`自己ベストは ${old.pt===FULL?HD(old)+'戦でクリア':jp(old.pt)+' pt'}（全国${n}位）`}
+function over(){const won=G.s.c<=0;$('ot').textContent=won?'ドパキン破産！':'破産！';$('mx').textContent=num(G.max)+' pt';$('mi').textContent=won?`${G.hand}戦でクリア！ 5000兆、全部いただきました`:`${G.hand}戦・スタートの${(G.max/START).toLocaleString('ja-JP',{maximumFractionDigits:1})}倍`;
+  $('nf').hidden=false;$('nn').textContent='';$('nb').disabled=false;try{$('nick').value=localStorage.getItem('dopa-poker-name')||''}catch{}ranks();$('over').hidden=false;$('over').scrollTop=0;$('over').classList.toggle('clear',won);if(won)clearShow()}
+async function clearShow(){const run=G;sfx.win(9);navigator.vibrate?.([120,60,120,60,400]);document.body.classList.add('party');S.focus('table');await fontsFor('DOPAKINBRE');if(run!==G||$('over').hidden)return;S.party(['DOPAKIN','BROKE!!'],[],9)}
 $('nf').onsubmit=async e=>{e.preventDefault();const id=Date.now(),name=$('nick').value.trim().slice(0,10),run=G;if(!name){$('nn').textContent='ニックネームを入れてください';$('nick').focus();return}
-  $('nick').blur();$('nb').disabled=true;try{localStorage.setItem('dopa-poker-name',name)}catch{}save([...load(),{id,name,pt:G.max,h:G.hand}].sort((a,b)=>b.pt-a.pt));const l=load(),p=l.findIndex(r=>r.id===id);save(l);
+  $('nick').blur();$('nb').disabled=true;try{localStorage.setItem('dopa-poker-name',name)}catch{}save([...load(),{id,name,pt:G.max,h:G.hand}].sort(cmp));const l=load(),p=l.findIndex(r=>r.id===id);save(l);
   let msg=p>=0?`この端末で${p+1}位！`:l.some(r=>r.name===name)?'自己ベスト更新ならず':'この端末のTOP5には届きませんでした';
   if(remote){$('nn').textContent='登録中…';try{msg=await send(name)}catch(x){console.warn(x);msg='全国ランキングに登録できませんでした。この端末には記録しました'}}
   if(run!==G)return;$('nn').textContent=msg;$('nf').hidden=true;ranks(id)};
-function begin(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}$('start').hidden=$('over').hidden=true;document.body.classList.add('on');S.titleOff();G={s:{p:START,c:CPU},max:START,hand:0,btn:'c',p:[],board:[]};hand()}
+function begin(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}$('start').hidden=$('over').hidden=true;document.body.classList.add('on');document.body.classList.remove('party');S.titleOff();G={s:{p:START,c:CPU},max:START,hand:0,btn:'c',p:[],board:[]};hand()}
 if(S)$('go').onclick=$('re').onclick=begin;else{$('go').disabled=true;$('go').textContent='3D表示を読み込めません';}
 ranks();connect();
 if(location.protocol==='file:')window.__dopa={S,over,ev,odds,guess,party,get G(){return G},best};
